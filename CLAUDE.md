@@ -15,14 +15,16 @@ The app lives entirely in `clause-helper-app/`; run all npm commands from there.
 ## Commands (run in `clause-helper-app/`, Node >= 22.18)
 
 - `npm run dev` — serves `public/` + `dist/js/` at http://localhost:3000 and recompiles `src/` when files change (it polls mtimes because `tsc --watch` does not detect changes on WSL `/mnt/c`)
-- `npm run build` — `scripts/build.ts` copies `public/` to `dist/` (filling in `%GA_MEASUREMENT_ID%` from the environment), then `tsc -p tsconfig.build.json` compiles `src/` to `dist/js/`
+- `npm run build` — `scripts/build.ts` copies `public/` to `dist/` (filling in `%GA_MEASUREMENT_ID%` from `GA_MEASUREMENT_ID`, falling back to `NEXT_PUBLIC_GA_ID`), then `tsc -p tsconfig.build.json` compiles `src/` to `dist/js/`
 - `npm start` — serves the built `dist/`
 - `npm run typecheck` — type-checks `src`, specs, and `scripts`
 - `npm test` — `node --test "src/**/*.spec.ts"`. Single test: `node --test --test-name-pattern="<name>" "src/**/*.spec.ts"`
 
 Tests and scripts run as `.ts` directly via Node type stripping, so code must use erasable syntax only (no enums, namespaces, or parameter properties; `erasableSyntaxOnly` enforces this). Relative imports use the `.ts` extension; `rewriteRelativeImportExtensions` turns them into `.js` in the browser build.
 
-Git hooks in `githooks/` (copy into `.git/hooks/`): pre-commit runs `typecheck`; pre-push runs `npm ci` and `npm test`.
+Git hooks live in `githooks/` (copy `pre-commit`/`pre-push` into `.git/hooks/`; they call the matching `*.sh`). The `*.sh` scripts currently only print "Skipped", so nothing runs typecheck or tests automatically — run them yourself.
+
+Deployment is Vercel (`vercel.json`: no framework, `npm run build`, output `dist/`, `cleanUrls`). The Speed Insights script tag in the HTML only resolves on Vercel, so a 404 for it locally is expected. `simplify.md` records the migration away from Next.js/React/Jest and maps old files to new ones.
 
 ## Architecture
 
@@ -33,5 +35,7 @@ Git hooks in `githooks/` (copy into `.git/hooks/`): pre-commit runs `typecheck`;
 - Range mode: `allLevels` collapses to level 0 and expands fully; `oneLevel` moves one nesting level at a time.
 
 ## Testing notes
+
+Tests use `node:test` + `node:assert/strict`. `JapaneseNumeral.spec.ts` covers the numeral converter; `ClauseViewer.spec.ts` covers conversion and collapse/expand end to end.
 
 `src/app/ClauseViewer.spec.ts` drives the app through a fake DOM defined in the spec (`FakeElement`/`FakeRadio`, `render()`, `fireEvent`). This mimics the old Testing Library API. The fake ids mirror `public/index.html`. If you change element ids or wiring in `main.ts`/`index.html`, update the fake `render()` as well; no test covers the real HTML.
